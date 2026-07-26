@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GhosttyCanvasTerminal, MouseAction, MouseButton } from "../src/index";
 import type { GhosttyRuntime, GhosttyTerminalCore } from "../src/runtime";
-import type { GhosttyFrame, GhosttyMouseInput } from "../src/types";
+import type { GhosttyFrame, GhosttyMouseInput, GhosttyTerminalTheme } from "../src/types";
 
 const EMPTY_FRAME: GhosttyFrame = {
   cols: 80,
@@ -35,7 +35,11 @@ function canvasContext(): CanvasRenderingContext2D {
   return context;
 }
 
-function createTerminal(mouseCaptured: boolean, capturedButton: MouseButton = MouseButton.Right) {
+function createTerminal(
+  mouseCaptured: boolean,
+  capturedButton: MouseButton = MouseButton.Right,
+  theme?: GhosttyTerminalTheme,
+) {
   const encodeMouse = vi.fn((input: GhosttyMouseInput) => {
     if (!mouseCaptured || input.button !== capturedButton) return new Uint8Array();
     return new TextEncoder().encode(input.action === MouseAction.Press ? "mouse-press" : "mouse-release");
@@ -76,6 +80,7 @@ function createTerminal(mouseCaptured: boolean, capturedButton: MouseButton = Mo
     beginSelection: vi.fn(() => true),
     updateSelection: vi.fn(() => true),
     endSelection: vi.fn(),
+    setTheme: vi.fn(),
     selectWordAt: vi.fn(() => true),
     selectRange: vi.fn(() => true),
     selectAll: vi.fn(() => true),
@@ -95,6 +100,7 @@ function createTerminal(mouseCaptured: boolean, capturedButton: MouseButton = Mo
   const terminal = new GhosttyCanvasTerminal(runtime, host, {
     onInput,
     onResize: vi.fn(),
+    theme,
   });
   const canvas = host.querySelector<HTMLCanvasElement>(".rc-ghostty-canvas");
   if (!canvas) throw new Error("Ghostty canvas was not mounted");
@@ -137,6 +143,64 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe("Ghostty canvas minimum contrast", () => {
+  it("enforces contrast after indexed or truecolor output and updates live with the theme", () => {
+    const { terminal } = createTerminal(false, MouseButton.Right, { minimumContrast: 4.5 });
+    const terminalContext = contexts[0];
+    const frame: GhosttyFrame = {
+      cols: 1,
+      rows: 1,
+      cells: [
+        [
+          {
+            text: "A",
+            width: 1,
+            selected: false,
+            bold: false,
+            italic: false,
+            faint: true,
+            blink: false,
+            inverse: false,
+            invisible: false,
+            strikethrough: false,
+            overline: false,
+            underline: false,
+            foreground: "rgb(175, 215, 255)",
+          },
+        ],
+      ],
+      foreground: "#383a42",
+      background: "rgb(247, 246, 243)",
+      cursor: {
+        x: 0,
+        y: 0,
+        visible: false,
+        blinking: false,
+        style: "block",
+        color: "#383a42",
+      },
+    };
+
+    (
+      terminal as unknown as {
+        draw(frame: GhosttyFrame): void;
+      }
+    ).draw(frame);
+    expect(terminalContext.fillStyle).toBe("#000000");
+    expect(terminalContext.globalAlpha).toBe(1);
+
+    terminal.setTheme({ minimumContrast: 1 });
+    (
+      terminal as unknown as {
+        draw(frame: GhosttyFrame): void;
+      }
+    ).draw(frame);
+    expect(terminalContext.fillStyle).toBe("rgb(175, 215, 255)");
+    expect(terminalContext.globalAlpha).toBe(1);
+    terminal.dispose();
+  });
 });
 
 describe("Ghostty canvas font metrics", () => {

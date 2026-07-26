@@ -407,4 +407,9 @@ export interface GhosttyTerminalTheme {
   selectionBackground?: string;
   selectionForeground?: string;
   palette?: readonly string[];
+  /**
+   * Minimum WCAG contrast ratio enforced between rendered text and its actual
+   * cell background. Values at or below 1 preserve the terminal's colors.
+   */
+  minimumContrast?: number;
 }
