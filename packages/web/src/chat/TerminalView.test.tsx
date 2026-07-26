@@ -364,6 +364,7 @@ afterAll(() => {
   delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight;
 });
 beforeEach(() => {
+  window.localStorage.removeItem("roamcode.theme");
   mockLines = [];
   mockWrappedRows.clear();
   mockSelection = "";
@@ -987,8 +988,33 @@ test("passes the complete saved terminal theme to Ghostty", () => {
     cursor: "#cdd6e4",
     selectionBackground: "#50617a",
     selectionForeground: "#ffffff",
+    minimumContrast: 1,
   });
   expect((lastTerminalOptions.theme as { palette?: string[] }).palette).toHaveLength(16);
+});
+
+test("enforces AA contrast in light mode and updates an open terminal live", () => {
+  window.localStorage.setItem("roamcode.theme", "light");
+  render(<TerminalView session={{ ...SESSION, provider: "codex" }} />);
+
+  expect(lastTerminalOptions.theme).toMatchObject({
+    background: "#f7f6f3",
+    foreground: "#383a42",
+    cursor: "#383a42",
+    selectionBackground: "#d2d2d9",
+    selectionForeground: "#383a42",
+    minimumContrast: 4.5,
+  });
+  expect((lastTerminalOptions.theme as { palette?: string[] }).palette).toHaveLength(16);
+
+  window.localStorage.setItem("roamcode.theme", "dark");
+  act(() => window.dispatchEvent(new Event("rc-theme-change")));
+
+  expect(lastTerminalOptions.theme).toMatchObject({
+    background: "#0a0a0b",
+    foreground: "#cdd6e4",
+    minimumContrast: 1,
+  });
 });
 
 test("plain desktop click still reaches a mouse-tracking terminal after small pointer movement", () => {

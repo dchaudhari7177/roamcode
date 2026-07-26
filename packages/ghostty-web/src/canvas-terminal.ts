@@ -13,6 +13,7 @@ import {
 import type { GhosttyRuntime, GhosttyTerminalCore } from "./runtime";
 import type { GhosttySelectionInput } from "./runtime";
 import { drawBoxDrawingGlyph } from "./box-drawing";
+import { resolveMinimumContrast } from "./minimum-contrast";
 
 const KEY_MAP: Readonly<Record<string, GhosttyKey>> = {
   Backquote: GhosttyKey.Backquote,
@@ -1215,14 +1216,20 @@ export class GhosttyCanvasTerminal {
           ctx.fillRect(x, y, this.cellWidth * Math.max(1, cell.width), this.cellHeight);
         }
         if (cell.width === 0 || cell.invisible || (cell.blink && !this.blinkOn) || cell.text === " ") continue;
-        ctx.globalAlpha = cell.faint ? 0.6 : 1;
+        const textColor = resolveMinimumContrast(
+          foreground,
+          background,
+          this.terminalTheme.minimumContrast,
+          cell.faint ? 0.6 : 1,
+        );
+        ctx.globalAlpha = textColor.alpha;
         ctx.font = `${cell.italic ? "italic " : ""}${cell.bold ? "700 " : ""}${this.fontSize}px ${this.fontFamily}`;
-        ctx.fillStyle = foreground;
-        if (!drawBoxDrawingGlyph(ctx, cell.text, x, y, this.cellWidth, this.cellHeight, foreground)) {
+        ctx.fillStyle = textColor.color;
+        if (!drawBoxDrawingGlyph(ctx, cell.text, x, y, this.cellWidth, this.cellHeight, textColor.color)) {
           ctx.fillText(cell.text, x, y + baseline);
         }
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = foreground;
+        ctx.strokeStyle = textColor.color;
         ctx.lineWidth = 1;
         if (cell.underline) {
           ctx.beginPath();

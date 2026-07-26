@@ -399,14 +399,16 @@ const LIGHT_THEME = {
 } as const;
 
 function ghosttyTheme(): GhosttyTerminalTheme {
+  const theme = loadTheme();
   // light swaps the whole palette; dark/oled share the dark ramp and only re-base the background.
-  const src = loadTheme() === "light" ? LIGHT_THEME : THEME;
+  const src = theme === "light" ? LIGHT_THEME : THEME;
   return {
-    background: TERMINAL_BG[loadTheme()],
+    background: TERMINAL_BG[theme],
     foreground: src.foreground,
     cursor: src.cursor,
     selectionBackground: src.selectionBackground,
     selectionForeground: src.selectionForeground,
+    minimumContrast: theme === "light" ? 4.5 : 1,
     palette: [
       src.black,
       src.red,
